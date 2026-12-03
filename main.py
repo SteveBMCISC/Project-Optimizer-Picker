@@ -104,11 +104,11 @@ def index(state: State) -> Page:
     returns:
     Page (Page): A new website page with all the buttons present for a selection for the user to use
     """
-    project_content = []
-    constraint_content = []
-    desire_content = []
+    project_content: list[Component | str | int | float | bool] = []
+    constraint_content: list[Component | str | int | float | bool] = []
+    desire_content: list[Component | str | int | float | bool] = []
     for project in state.projects:
-        project_card = [
+        project_card: list[Component | str | int | float | bool] = [
             Header(project.name, 3),
             "Description: " + project.description,
             "Score: " + str(project.score),
@@ -260,11 +260,11 @@ def compared_to(state: State) -> Page:
     args:
     state (State): Utilizes the state to select one of the user's projects to use to compare others to 
     """
-    project_names = []
-    project_content = []
+    project_names: list[str] = []
+    project_content: list[Component | str | int | float | bool] = []
     for project in state.projects:
         project_names.append(project.name)
-        project_card = [
+        project_card: list[Component | str | int | float | bool] = [
             Header(project.name, 3),
             project.description,
             "Score: " + str(project.score)
@@ -593,7 +593,7 @@ def best_project(state: State) -> Page:
             Button("Rate Projects", "project_rater"),
             Button("Home", "index")
         ])
-    content = [
+    content: list[Component | str | int | float | bool] = [
         Header("Most Optimal Project")
     ]
     for project in state.projects:
@@ -630,12 +630,12 @@ def most_optimal(state: State) -> Page:
     returns
     Page: A page with organized info via div() with the best project
     """
-    project_content = []
+    project_content: list[Component | str | int | float | bool] = []
     for project in state.projects:
         status = "Eligible"
         if not project.eligible:
             status = "Disqualified"
-        project_card = [
+        project_card: list[Component | str | int | float | bool] = [
             Header(project.name, 3),
             project.description,
             "Score: " + str(project.score),
@@ -1146,3 +1146,5 @@ start_server(
         best_project=""
     )
 )
+
+
