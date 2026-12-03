@@ -9,13 +9,13 @@ set_site_information(
     description="Put projects in, constraints, desires, and rate them in order to come out with the best one",
     sources="AI Conversation CISC-106 - Steve BM.pdf",
     planning=["Project-Optimizer Brainstorm.docx", "Project-Optimizer Design.docx"],
-    links=["https://drive.google.com/file/d/1Ri0wL1esSdOMELb7tIEyM9B16pxzSHGx/view?usp=sharing"]
+    links=[]
 )
 hide_debug_information()
 
-# =========================================
+# ==========================================
 # DATACLASSES
-# =========================================
+# ==========================================
 
 @dataclass
 class Project:
@@ -108,15 +108,29 @@ def index(state: State) -> Page:
     constraint_content = []
     desire_content = []
     for project in state.projects:
+        project_card = [
+            Header(project.name, 3),
+            "Description: " + project.description,
+            "Score: " + str(project.score),
+            "Status: " + (
+                "Eligible" if project.eligible
+                else "Disqualified"
+            )
+        ]
+        if project.failed_constraints:
+            project_card.append(
+                Button(
+                    "X",
+                    "delete_project",
+                    {
+                        "project_name": project.name,
+                        "return_page": "index"
+                    }
+                )
+            )
         project_content.append(
             Div(
-                Header(project.name, 3),
-                "Description: " + project.description,
-                "Score: " + str(project.score),
-                "Status: " + (
-                    "Eligible" if project.eligible
-                    else "Disqualified"
-                ),
+                *project_card,
                 style_border="1px solid gray",
                 style_padding="10px",
                 style_margin="5px"
@@ -250,11 +264,25 @@ def compared_to(state: State) -> Page:
     project_content = []
     for project in state.projects:
         project_names.append(project.name)
+        project_card = [
+            Header(project.name, 3),
+            project.description,
+            "Score: " + str(project.score)
+        ]
+        if project.failed_constraints:
+            project_card.append(
+                Button(
+                    "X",
+                    "delete_project",
+                    {
+                        "project_name": project.name,
+                        "return_page": "compared_to"
+                    }
+                )
+            )
         project_content.append(
             Div(
-                Header(project.name, 3),
-                project.description,
-                "Score: " + str(project.score),
+                *project_card,
                 style_border="1px solid gray",
                 style_padding="10px",
                 style_margin="5px"
@@ -565,7 +593,7 @@ def best_project(state: State) -> Page:
             Button("Rate Projects", "project_rater"),
             Button("Home", "index")
         ])
-    content: list[Content] = [
+    content = [
         Header("Most Optimal Project")
     ]
     for project in state.projects:
@@ -607,13 +635,27 @@ def most_optimal(state: State) -> Page:
         status = "Eligible"
         if not project.eligible:
             status = "Disqualified"
+        project_card = [
+            Header(project.name, 3),
+            project.description,
+            "Score: " + str(project.score),
+            "Status: " + status,
+            "Best Project: " + str(project.best)
+        ]
+        if project.failed_constraints:
+            project_card.append(
+                Button(
+                    "X",
+                    "delete_project",
+                    {
+                        "project_name": project.name,
+                        "return_page": "most_optimal"
+                    }
+                )
+            )
         project_content.append(
             Div(
-                Header(project.name, 3),
-                project.description,
-                "Score: " + str(project.score),
-                "Status: " + status,
-                "Best Project: " + str(project.best),
+                *project_card,
                 style_border="1px solid gray",
                 style_padding="10px",
                 style_margin="5px"
@@ -636,6 +678,37 @@ def most_optimal(state: State) -> Page:
         Button("View Best Project", "best_project"),
         Button("Home", "index")
     ])
+
+# ==========================================
+# DELETE DISQUALIFIED PROJECT
+# ==========================================
+
+@route
+def delete_project(state: State,
+                   project_name: str,
+                   return_page: str) -> Page:
+    """
+    Deletes a project only when it has failed at least one constraint.
+
+    state (State): The current application state
+    project_name (str): The project selected for deletion
+    return_page (str): The page to return to after deletion
+    """
+    for project in state.projects:
+        if project.name == project_name:
+            if project.failed_constraints:
+                state.projects.remove(project)
+                if state.compared_project == project_name:
+                    state.compared_project = "None selected"
+                update_best_project(state)
+            break
+
+    if return_page == "most_optimal":
+        return most_optimal(state)
+    if return_page == "compared_to":
+        return compared_to(state)
+    return index(state)
+
 
 # ==========================================
 # BAKERY UNIT TESTS
@@ -814,6 +887,8 @@ assert_equal(
 # ------------------------------------------
 # 9. SAVE DESIRE
 # ------------------------------------------
+
+test = State([], "None selected", [], [], "")
 
 # Empty input
 
@@ -1013,6 +1088,54 @@ assert_equal(
     most_optimal(test).content[0],
     Header("All Project Results")
 )
+
+# ------------------------------------------
+# 14. DELETE DISQUALIFIED PROJECT
+# ------------------------------------------
+
+# A project that has not failed a constraint cannot be deleted
+
+test = sample_state()
+delete_project(test, "Planner", "index")
+assert_equal(len(test.projects), 1)
+
+# A project that failed a constraint can be deleted
+
+test = sample_state()
+test.projects[0].eligible = False
+test.projects[0].failed_constraints.append("Must work offline")
+delete_project(test, "Planner", "index")
+assert_equal(len(test.projects), 0)
+
+# Deleting the baseline resets the comparison
+
+test = sample_state()
+test.compared_project = "Planner"
+test.projects[0].eligible = False
+test.projects[0].failed_constraints.append("Must work offline")
+delete_project(test, "Planner", "index")
+assert_equal(test.compared_project, "None selected")
+
+# Deleting a project updates the best project
+
+test = State(
+    [
+        Project("Planner", 2, False, "Planning", False, [], ["Must work offline"]),
+        Project("Organizer", 3, True, "Organizing", True, ["Export PDF"], [])
+    ],
+    "Planner",
+    ["Must work offline"],
+    ["Export PDF"],
+    "Organizer"
+)
+delete_project(test, "Planner", "index")
+assert_equal(len(test.projects), 1)
+assert_equal(test.best_project, "Organizer")
+
+
+# ==========================================
+# START WEBSITE
+# ==========================================
 
 start_server(
     State(
